@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Packet Loss Tracker</title>
+<style>
+:root{--bg:#070b12;--p:#0d1420;--l:#1c2a3d;--fg:#d7e3f4;--d:#6f86a3;--g:#7dffb2;--m:#ff5cc8;--c:#5cd6ff}
+*{box-sizing:border-box}body{margin:auto;max-width:900px;background:var(--bg);color:var(--fg);font:16px/1.6 ui-monospace,Menlo,Consolas,monospace;padding:6vw 5vw 60px}
+h1{margin:.1em 0;font-size:clamp(1.8rem,6vw,2.8rem)}.sub,.msg{color:var(--d)}.msg{color:var(--m);min-height:1.6em}
+input,button{font:inherit;border-radius:10px;border:1px solid var(--l);background:var(--p);color:var(--fg);padding:11px 14px}
+button{cursor:pointer;transition:.15s}button:hover{transform:translateY(-2px);border-color:var(--g)}
+.hide{display:none!important}.card{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:20px;max-width:380px}
+.card input{width:100%;margin-bottom:10px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:18px 0}
+.btns button{text-align:left}.btns b{display:block;color:var(--col)}
+.tl{display:flex;flex-wrap:wrap;gap:3px;background:var(--p);border:1px solid var(--l);border-radius:10px;padding:12px;min-height:60px;margin:16px 0}
+.pk{height:22px;border-radius:3px;background:var(--col);cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.s{background:var(--p);border:1px solid var(--l);border-radius:10px;padding:14px}.s i{font-style:normal;color:var(--d);font-size:.72rem;display:block}.s b{font-size:1.6rem}
+</style></head><body>
+<h1>Packet Loss Tracker</h1>
+<p class="sub">Full-stack: Express API + SQLite + token auth. Your attention, measured like a network link.</p>
+
+<div id="authBox" class="card">
+  <input id="u" placeholder="username" autocomplete="username">
+  <input id="p" type="password" placeholder="password (8+ chars)" autocomplete="current-password">
+  <div class="row"><button id="login">log in</button><button id="reg">register</button></div>
+</div>
+<p class="msg" id="msg"></p>
+
+<div id="app" class="hide">
+  <div class="row"><span>signed in as <b id="who"></b></span><button id="out">log out</button><button id="clear">clear all</button>
+    <label>minutes <input id="mins" type="number" min="1" max="480" value="15" style="width:90px"></label></div>
+  <div class="btns" id="btns"></div>
+  <div class="tl" id="tl"></div>
+  <div class="stats">
+    <div class="s"><i>TOTAL</i><b id="tot">0m</b></div>
+    <div class="s"><i>GOODPUT</i><b id="gp" style="color:var(--g)">0%</b></div>
+    <div class="s"><i>PACKET LOSS</i><b id="pl" style="color:var(--m)">0%</b></div>
+    <div class="s"><i>SWITCHES</i><b id="sw">0</b></div>
+  </div>
+  <p class="sub">Click a packet in the timeline to delete it.</p>
+</div>
+
+<script>
+const K={deep:['Deep work','#7dffb2'],shallow:['Shallow work','#5cd6ff'],scroll:['Doomscroll','#ff5cc8'],ping:['Notification','#ffd166'],ai:['AI chat','#c4a1ff'],meet:['Meeting','#ff9f5c']};
+const $=s=>document.querySelector(s);let token=localStorage.getItem('plt_token');
+const msg=t=>$('#msg').textContent=t||'';
+async function api(path,method='GET',body){
+  const r=await fetch('/api'+path,{method,headers:{'content-type':'application/json',...(token&&{authorization:'Bearer '+token})},body:body&&JSON.stringify(body)});
+  if(r.status===401&&token){logout(false);throw new Error('Session expired')}
+  const d=r.status===204?null:await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
+const guard=fn=>async(...a)=>{try{msg();await fn(...a)}catch(e){msg(e.message)}};
+async function sign(kind){const d=await api('/'+kind,'POST',{username:$('#u').value.trim(),password:$('#p').value});
+  token=d.token;localStorage.setItem('plt_token',token);$('#p').value='';$('#who').textContent=d.username;localStorage.setItem('plt_user',d.username);show()}
+$('#login').onclick=guard(()=>sign('login'));$('#reg').onclick=guard(()=>sign('register'));
+function logout(call=true){if(call&&token)api('/logout','POST').catch(()=>{});token=null;localStorage.removeItem('plt_token');$('#app').classList.add('hide');$('#authBox').classList.remove('hide')}
+$('#out').onclick=()=>logout();
+$('#btns').innerHTML=Object.entries(K).map(([k,v])=>`<button data-k="${k}" style="--col:${v[1]}"><b>${v[0]}</b></button>`).join('');
+$('#btns').onclick=guard(async e=>{const b=e.target.closest('button');if(!b)return;
+  await api('/logs','POST',{kind:b.dataset.k,minutes:+$('#mins').value});await load()});
+$('#clear').onclick=guard(async()=>{if(confirm('Delete all your logs?')){await api('/logs','DELETE');await load()}});
+$('#tl').onclick=guard(async e=>{const id=e.target.dataset.id;if(id){await api('/logs/'+id,'DELETE');await load()}});
+async function load(){const{logs,stats:s}=await api('/logs');
+  $('#tl').innerHTML=logs.length?logs.map(l=>`<div class="pk" data-id="${l.id}" style="--col:${K[l.kind][1]};width:${l.minutes*1.4}px;min-width:4px" title="${K[l.kind][0]} ${l.minutes}m"></div>`).join(''):'<span class="sub">no packets yet</span>';
+  $('#tot').textContent=s.totalMinutes+'m';$('#gp').textContent=Math.round(s.goodput*100)+'%';$('#pl').textContent=Math.round(s.packetLoss*100)+'%';$('#sw').textContent=s.switches}
+async function show(){$('#authBox').classList.add('hide');$('#app').classList.remove('hide');$('#who').textContent=localStorage.getItem('plt_user')||'';await load()}
+if(token)show().catch(()=>logout(false));
+</script></body></html>

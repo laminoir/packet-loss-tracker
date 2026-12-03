@@ -1,0 +1,18 @@
+{
+  "name": "packet-loss-tracker",
+  "version": "1.0.0",
+  "description": "Full-stack attention tracker: Express REST API, SQLite, token auth and a vanilla JS frontend.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.0"
+  },
+  "type": "module"
+}
