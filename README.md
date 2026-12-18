@@ -1,5 +1,7 @@
 # Packet Loss Tracker
 
+[![CI](https://github.com/laminoir/packet-loss-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/laminoir/packet-loss-tracker/actions/workflows/ci.yml)
+
 A full-stack web app that treats your attention like a network link. Log deep work, doomscrolling, pings, AI chats and meetings; the server computes your **goodput** (deep work that survived interruptions) and **packet loss** (refocus time lost on each context switch).
 
 **Stack:** Node.js · Express · SQLite (`node:sqlite`) · vanilla JS frontend · `node:test`
